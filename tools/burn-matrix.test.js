@@ -1,5 +1,5 @@
-// Burn is one table only: login/signup positions are rows, the first login
-// position's rooms are deduplicated columns, and every cell has a switch.
+// Burn is one table only: login/signup positions are rows, rooms from every
+// login position are deduplicated columns, and every cell has a switch.
 // Invalid position/room cells have disabled, blurred switches, never actions.
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
 const rootPath = path.join(__dirname, '..', 'index.html');
@@ -52,9 +52,8 @@ const base = h.data();
 assert.deepEqual(Array.from(base.positions), expectedPositions, 'rows are exactly the login/signup positions in login order');
 assert.ok(base.positions.length > 0, 'login positions are present');
 
-const first = base.positions[0];
-const expectedRooms = Array.from(h.run(`(()=>{const d=Object.prototype.hasOwnProperty.call(R,${JSON.stringify(first)})?R[${JSON.stringify(first)}]:null;const out=[],seen=new Set();((d&&d.nav)||[]).forEach(group=>((group[1]||[]).forEach(x=>{const label=String(x&&x.l||'');if(label&&!seen.has(label)){seen.add(label);out.push(label)}})));return out})()`));
-assert.deepEqual(Array.from(base.rooms), expectedRooms, 'columns are the first login position rooms only');
+const expectedRooms = Array.from(h.run(`(()=>{const positions=${JSON.stringify(expectedPositions)},out=[],seen=new Set();positions.forEach(k=>{const d=Object.prototype.hasOwnProperty.call(R,k)?R[k]:null;((d&&d.nav)||[]).forEach(group=>((group[1]||[]).forEach(x=>{const label=String(x&&x.l||'');if(label&&!seen.has(label)){seen.add(label);out.push(label)}})))});return out})()`));
+assert.deepEqual(Array.from(base.rooms), expectedRooms, 'columns include rooms from every login position');
 assert.equal(new Set(base.rooms).size, base.rooms.length, 'no room is doubled in a column');
 assert.ok(base.rooms.length > 0, 'room columns are present');
 
@@ -93,4 +92,4 @@ assert.ok(liveOutput.includes('aria-label="Restore Dashboard on Admin"'), 'a bur
 h.run(`S.burns={}; itKey=()=> '';`);
 assert.equal(h.render(), 'IT GATE', 'the existing IT-key gate is retained');
 
-console.log('ALL PASS (login-position rows, deduplicated first-position room columns, and blurred disabled invalid switches)');
+console.log('ALL PASS (login-position rows, all-position deduplicated room columns, and blurred disabled invalid switches)');

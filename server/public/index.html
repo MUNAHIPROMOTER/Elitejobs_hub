@@ -1035,7 +1035,7 @@ broadcast:{t:'Announcement to everyone',f:[['text','Message']],go:d=>note('all',
 pushmsg:{t:'Send banner',f:[['who','Who'],['text','Message']],go:d=>{S.update={who:d.who,text:d.text,t:Date.now()};note(d.who=='all'?'all':['admin',d.who],'🚀 '+d.text)}}};
 // The Burn table uses the login/signup position mapping, in that same order.
 // POS is the mapping used by the login gate; do not add staff-only or old burn
-// roles here. The first login position supplies the deduplicated room columns.
+// roles here. Every login position contributes rooms, deduplicated by label.
 function burnLabels(k){return S.burns&&Array.isArray(S.burns[k])?S.burns[k].map(String):[]}
 function burnPositionKeys() {
  if(typeof POS=='undefined'||!POS)return Object.keys(R);
@@ -1044,9 +1044,11 @@ function burnPositionKeys() {
  return keys;
 }
 function burnRoomList(positions) {
- const first=positions&&positions[0],definition=first&&Object.prototype.hasOwnProperty.call(R,first)?R[first]:null;
  const rooms=[],seen=new Set(),add=label=>{label=String(label==null?'':label);if(!label||seen.has(label))return;seen.add(label);rooms.push(label)};
- ((definition&&definition.nav)||[]).forEach(group=>((group[1]||[]).forEach(x=>x&&add(x.l))));
+ (positions||[]).forEach(k=>{
+  const definition=Object.prototype.hasOwnProperty.call(R,k)?R[k]:null;
+  ((definition&&definition.nav)||[]).forEach(group=>((group[1]||[]).forEach(x=>x&&add(x.l))));
+ });
  return rooms;
 }
 function burnMatrixData() {
