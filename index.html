@@ -572,6 +572,24 @@ img{image-rendering:auto}
 .bns.on{background:#2ecc8f}
 .bns.on i{left:23px}
 .bns:focus-visible{outline:2px solid var(--ac,#2140db);outline-offset:2px}
+.bns:disabled{cursor:not-allowed;opacity:.7}
+/* One position × room matrix. The first column and header stay visible while
+   the wide room grid is scrolled; unavailable switches are blurred and disabled. */
+.burn-scroll{overflow:auto;max-height:68vh;overscroll-behavior:contain;border:1px solid var(--bd);border-radius:12px;background:var(--s1)}
+.burn-matrix table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:12px}
+.burn-matrix th,.burn-matrix td{border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);padding:8px;text-align:center;vertical-align:middle}
+.burn-matrix tr>*:last-child{border-right:0}.burn-matrix tbody tr:last-child>*{border-bottom:0}
+.burn-matrix thead th{position:sticky;top:0;z-index:3;min-width:76px;max-width:76px;height:82px;background:var(--s2);color:var(--mu);font-size:10px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
+.burn-matrix thead th:first-child{left:0;z-index:5;min-width:190px;max-width:190px;text-align:left;font-size:12px}
+.burn-matrix tbody th{position:sticky;left:0;z-index:2;min-width:190px;max-width:190px;background:var(--s1);text-align:left;line-height:1.25}
+.burn-matrix tbody th b{display:block}
+.burn-cell{width:76px;min-width:76px;height:48px;background:var(--s1)}
+.burn-cell.is-burned{background:color-mix(in srgb,#ef4444 12%,var(--s1))}
+.burn-cell.burn-na{filter:blur(2.5px);opacity:.28;pointer-events:none;background:var(--s2);user-select:none}
+.burn-cell.burn-protected{color:var(--mu);background:var(--s2)}
+.burn-state{display:block;margin-top:3px;color:var(--mu);font-size:9px;white-space:nowrap}
+.burn-cell.is-burned .burn-state{color:#ef4444;font-weight:700}
+@media(max-width:700px){.burn-matrix thead th:first-child,.burn-matrix tbody th{min-width:150px;max-width:150px}.burn-matrix thead th{min-width:64px;max-width:64px}.burn-cell{min-width:64px;width:64px}}
 .ugtog i{flex:none;width:36px;height:22px;border-radius:99px;background:rgba(120,120,128,.32);position:relative;transition:background .2s}
 .ugtog i:after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.3,.7,.2,1)}
 .ugtog input:checked+i{background:var(--brand,#2140DB)}.ugtog input:checked+i:after{transform:translateX(14px)}
@@ -1015,6 +1033,31 @@ roomadd:{t:'Add a room',f:[['name','Room name']],go:d=>{S.rooms.unshift({id:id('
 msg:{t:'Take a message',f:[['to','For',names],['text','Message']],go:d=>{S.msgs.unshift({id:id('m'),...d,from:actor(),done:false});note('admin',d.to+' has a new message')}},
 broadcast:{t:'Announcement to everyone',f:[['text','Message']],go:d=>note('all','📣 '+d.text)},
 pushmsg:{t:'Send banner',f:[['who','Who'],['text','Message']],go:d=>{S.update={who:d.who,text:d.text,t:Date.now()};note(d.who=='all'?'all':['admin',d.who],'🚀 '+d.text)}}};
+// The Burn table uses the login/signup position mapping, in that same order.
+// POS is the mapping used by the login gate; do not add staff-only or old burn
+// roles here. The first login position supplies the deduplicated room columns.
+function burnLabels(k){return S.burns&&Array.isArray(S.burns[k])?S.burns[k].map(String):[]}
+function burnPositionKeys() {
+ if(typeof POS=='undefined'||!POS)return Object.keys(R);
+ const keys=[],seen=new Set();
+ Object.keys(POS).forEach(label=>{const k=String(POS[label]||'');if(k&&!seen.has(k)){seen.add(k);keys.push(k)}});
+ return keys;
+}
+function burnRoomList(positions) {
+ const first=positions&&positions[0],definition=first&&Object.prototype.hasOwnProperty.call(R,first)?R[first]:null;
+ const rooms=[],seen=new Set(),add=label=>{label=String(label==null?'':label);if(!label||seen.has(label))return;seen.add(label);rooms.push(label)};
+ ((definition&&definition.nav)||[]).forEach(group=>((group[1]||[]).forEach(x=>x&&add(x.l))));
+ return rooms;
+}
+function burnMatrixData() {
+ const positions=burnPositionKeys(),rooms=burnRoomList(positions),assigned=new Map();
+ positions.forEach(k=>{
+  const labels=new Set(),definition=Object.prototype.hasOwnProperty.call(R,k)?R[k]:null;
+  ((definition&&definition.nav)||[]).forEach(group=>((group[1]||[]).forEach(x=>x&&x.l&&labels.add(String(x.l)))));
+  assigned.set(k,labels);
+ });
+ return{positions,rooms,assigned};
+}
 const V={
 dash(){const k=({admin:[['Online now',S.staff.filter(isOn).length+'/'+S.staff.length,1],['Open tickets',Q.tickets('open').length],['On site',Q.visitors('in').length],['Calls waiting',Q.calls('queue').length],['Candidates',S.cands.length]],it:[['Open tickets',Q.tickets('open').length],['Critical',Q.tickets('crit').length],['Services up',S.svc.filter(s=>s.up).length+'/'+S.svc.length,1],['Resolved',Q.tickets('done').length]],hr:[['Headcount',S.staff.length],['Pending leave',Q.leaves('pending').length],['Candidates',S.cands.length],['Offers',Q.cands('offer').length]],ops:[['Tickets open',Q.tickets('open').length],['Calls waiting',Q.calls('queue').length],['On site',Q.visitors('in').length],['Rooms booked',S.rooms.filter(r=>r.by).length]],int:[['Upcoming',Q.ints('scheduled').length],['In interview',Q.cands('interview').length],['Offers',Q.cands('offer').length],['Completed',Q.ints('done').length]],front:[['On site',Q.visitors('in').length],['Expected',Q.visitors('exp').length],['Rooms free',S.rooms.filter(r=>!r.by).length],['Interviews today',Q.ints('scheduled').length]],rec:[['Calls waiting',Q.calls('queue').length],['Open messages',S.msgs.filter(m=>!m.done).length],['Expected',Q.visitors('exp').length],['Active calls',Q.calls('active').length]],sm:[['Team online',S.staff.filter(isOn).length+'/'+S.staff.length,1],['Open messages',S.msgs.filter(m=>!m.done).length],['Open tickets',Q.tickets('open').length]],cc:[['In queue',Q.calls('queue').length],['Talking now',Q.calls('active').length],['Agents online',S.staff.filter(s=>isOn(s)&&s.role=='cc').length],['Tickets raised',S.tickets.length]]})[ui.r]||[['Team online',S.staff.filter(isOn).length+'/'+S.staff.length,1],['Candidates',S.cands.length],['Interviews today',Q.ints('scheduled').length],['Open messages',S.msgs.filter(m=>!m.done).length]];
 const bars=[['Open tickets',Q.tickets('open').length],['Calls waiting',Q.calls('queue').length],['Visitors on site',Q.visitors('in').length],['Pending leave',Q.leaves('pending').length],['Active candidates',S.cands.filter(c=>!['hired','rejected'].includes(c.st)).length],['Rooms booked',S.rooms.filter(r=>r.by).length]],mx=Math.max(5,...bars.map(b=>b[1]));
@@ -1035,18 +1078,21 @@ sysctl(){if(!itKey())return V.itgate();if(ui.engine===undefined){ui.engine='';ap
  return EV+`<div class=card><h3>🧯 System control</h3><p class=sub>Turn any position on or off for everyone, live. IT Support can never be disabled. Every change is written to the audit log, visible to Admin.</p>${rows}</div>
  <div class=card><h3>Whole system</h3><p class=sub>Freeze every position except IT at once.</p>${btn(D.ALL?'Unfreeze everything':'Freeze everything (except IT)','disall',D.ALL?'p':'')}</div>${opCard()}${pxCard()}${mvCard()}${wjKeyCard()}`},
  burn(){if(!itKey())return V.itgate();
-  const B=S.burns||{};
-  const heads=Object.keys(R).map(k=>{
-   const rooms=[],seen=new Set();
-   for(const [ch,items] of R[k].nav)for(const x of items){if(seen.has(x.l))continue;seen.add(x.l);rooms.push({ch,x})}
-   const burned=B[k]||[],n=burned.length;
-   const hb=`<div class=bar style="grid-template-columns:1fr auto 46px;gap:10px;margin:0 0 4px"><span><b>${R[k].i} ${esc(R[k].n)}</b> <small class=sub>${rooms.length} rooms</small></span><span>${n?bdg(n+' burned'):bdg('all live')}</span><span></span></div>`;
-   if(k=='it')return `<div class=card>${hb}<p class=sub>IT Support is the controller — its own rooms can never be burned.</p></div>`;
-   const rows=rooms.map(r=>{const on=burned.includes(r.x.l);
-    return `<div class=bar style="grid-template-columns:1fr auto 46px;gap:10px;margin:0;padding:7px 0;border-top:1px solid var(--line,rgba(0,0,0,.06))"><span>${r.x.i||'📄'} ${esc(r.x.l)} <small class=sub>· ${esc(r.ch)}</small></span><span>${on?bdg('Burned'):''}</span><button class="bns${on?' on':''}" data-a="burn|${k}|${esc(r.x.l)}" role="switch" aria-checked="${on}" aria-label="${on?'Restore':'Burn'} ${esc(r.x.l)} on ${esc(R[k].n)}"><i></i></button></div>`}).join('');
-   return `<div class=card>${hb}${rows}</div>`}).join('');
-  const total=Object.keys(R).reduce((n,k)=>n+((B[k]||[]).length),0);
-  return `<div class=card style="margin-bottom:12px"><h3>🔥 Burn</h3><p class=sub>Every room of every position, each with a switch. Flip it and that room is cut off <b>immediately</b> for everyone on that position — even Admin sees a System error instead of the room. Only IT Support, in this room with the IT key, can flip it back. Every change is written to the audit log.</p><p class=sub><b>${total}</b> room${total==1?'':'s'} burned right now across ${Object.keys(R).length} positions.</p></div>`+heads},
+  const data=burnMatrixData(),positions=data.positions,rooms=data.rooms,assigned=data.assigned;
+  const rows=positions.map(k=>{
+   const definition=Object.prototype.hasOwnProperty.call(R,k)?R[k]:null;
+   const name=definition?definition.n:k,icon=definition&&definition.i?definition.i:'🧩',burned=burnLabels(k),valid=assigned.get(k)||new Set();
+   const cells=rooms.map(room=>{
+    const available=valid.has(room),protectedRoom=k=='it',on=available&&!protectedRoom&&burned.includes(room),disabled=!available||protectedRoom;
+    const state=!available?'Not assigned':protectedRoom?'Protected':on?'Burned':'Live';
+    const label=`${!available?'Not assigned':protectedRoom?'Protected':on?'Restore':'Burn'} ${room} on ${name}`;
+    const action=disabled?'':' data-a="burn|'+esc(k)+'|'+esc(room)+'"';
+    return `<td class="burn-cell${!available?' burn-na':''}${protectedRoom?' burn-protected':''}${on?' is-burned':''}"><button class="bns${on?' on':''}"${action} type="button" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${disabled?'disabled aria-disabled="true"':''}><i></i></button><span class=burn-state>${state}</span></td>`;
+   }).join('');
+   return `<tr><th scope=row><b>${icon} ${esc(name)}</b></th>${cells}</tr>`;
+  }).join('');
+  return `<div class=burn-scroll><div class=burn-matrix><table><caption class=sr-only>Position by room Burn and Restore matrix</caption><thead><tr><th scope=col>Position</th>${rooms.map(room=>`<th scope=col title="${esc(room)}">${esc(room)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
+ },
 push(){if(!itKey())return V.itgate();const u=S.update||{};return `<div class=card><h3>📣 Notices</h3><p class=sub>Send a short banner to one position, or to everyone, right now. It stays at the top of their screen until you clear it.</p>
  <form class="card" data-f="pushmsg" style="box-shadow:none;border:0;padding:0"><label>Who sees it</label><select name=who><option value=all>Everyone</option>${Object.keys(R).map(k=>`<option value=${k}>${R[k].n}</option>`).join('')}</select><label>Message</label><input name=text required placeholder="e.g. System maintenance at 5pm"><button class="b p">Send banner</button></form>
  ${u.text?`<div class=card style="box-shadow:none;border:0;padding:12px 0 0"><b>Current banner:</b> ${u.text} ${btn('Clear','pushclear')}</div>`:''}</div>
